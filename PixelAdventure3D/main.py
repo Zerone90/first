@@ -200,60 +200,6 @@ def update_hud():
     hint.text = "A/D: Move   SPACE: Jump   J: Attack   E: Interact   H: Potion   F5: Save   F9: Load"
 
 
-def input(key):
-    global health, potions, quest, gold, xp, level, attack_cooldown
-    if key == "escape":
-        application.quit()
-    elif key == "f5":
-        save_game()
-    elif key == "f9":
-        load_game()
-    elif key == "h":
-        if potions > 0 and health < 100:
-            potions -= 1
-            health = min(100, health + 40)
-            say("Potion used.")
-    elif key == "e":
-        if distance(player.position, merchant.position) < 3:
-            if quest == 0:
-                quest = 1
-                say("Quest accepted: defeat five monsters!")
-            elif quest == 2 and gold >= 20:
-                gold -= 20
-                quest = 3
-                say("The merchant gives you an enchanted sword!")
-            elif quest == 2:
-                say("Bring 20 gold to receive your sword.")
-            else:
-                say("Merchant: explore the realms and stay safe.")
-        elif distance(player.position, portal.position) < 4:
-            say("The portal is ready!")
-    elif key == "j" and attack_cooldown <= 0:
-        sword.enabled = True
-        attack_cooldown = 0.45
-        for foe in enemies[:]:
-            if distance(player.position, foe.position) < 2.8 and (foe.x - player.x) * facing >= -0.4:
-                foe.hp -= 1
-                if foe.hp <= 0:
-                    enemies.remove(foe)
-                    destroy(foe)
-                    gold += 4 if not foe.brute else 10
-                    xp += 25 if not foe.brute else 60
-                    if xp >= level * 100:
-                        xp -= level * 100
-                        level += 1
-                        health = 100
-                        say(f"Level up! You are now level {level}.")
-                    elif quest == 1:
-                        defeated = 8 - len(enemies)
-                        if defeated >= 5:
-                            quest = 2
-                            say("Quest complete! Return to the merchant.")
-                else:
-                    say("Hit!")
-    update_hud()
-
-
 def update():
     global velocity_y, on_ground, health, gold, quest, attack_cooldown, invulnerability, facing
     dt = min(time.dt, 0.04)
