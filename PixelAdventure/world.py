@@ -12,6 +12,16 @@ class World:
         self.portal=pygame.Rect(WORLD_WIDTH-110,GROUND_Y-82,44,82)
         self.checkpoints=[pygame.Rect(1320,GROUND_Y-54,20,54),pygame.Rect(2620,GROUND_Y-54,20,54),pygame.Rect(3920,GROUND_Y-54,20,54)]
         self.active_checkpoint=0
+        self.decorations=self._make_decorations()
+    def _make_decorations(self):
+        import random
+        items=[]
+        for biome_index,start in enumerate((0,1300,2600,3900)):
+            rng=random.Random(900+biome_index)
+            for x in range(start+70,start+1240,95):
+                kind=rng.choice(("plant","rock","plant","tuft")) if biome_index==0 else ("crystal" if biome_index==1 else "pine" if biome_index==2 else "rubble")
+                items.append((x,kind,rng.randint(0,2)))
+        return items
     def biome(self,x):
         for start,end,name,sky,ground in BIOMES:
             if start<=x<end: return name,sky,ground
