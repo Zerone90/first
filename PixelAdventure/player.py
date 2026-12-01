@@ -1,121 +1,111 @@
+"""Player character: platforming, combat, progression and equipment."""
 import pygame
-from settings import (
-    GRAVITY, PLAYER_SPEED, PLAYER_JUMP,
-    PLAYER_DASH_SPEED, PLAYER_DASH_FRAMES, PLAYER_DASH_COOLDOWN
-)
-
+from settings import GRAVITY, PLAYER_SPEED, JUMP_POWER
 
 class Player:
-    def __init__(self, x, y):
-        self.spawn_x = x
-        self.rect = pygame.Rect(x, y, 34, 48)
-        self.velocity_y = 0
+    def __init__(self, x, y, saved=None):
+        saved = saved or {}
+        self.rect = pygame.Rect(x, y, 26, 38)
+        self.vx = self.vy = 0.0
         self.on_ground = False
-        self.health = 3
-        self.coins = 0
-        self.invulnerable_timer = 0
         self.facing = 1
-        self.jump_count = 0
-        self.jump_was_down = False
-        self.dash_timer = 0
-        self.dash_cooldown = 0
-        self.animation_timer = 0
-        self.checkpoint_x = x
+        self.health_max = int(saved.get("health_max", 100))
+        self.health = min(self.health_max, int(saved.get("health", self.health_max)))
+        self.level = int(saved.get("level", 1))
+        self.xp = int(saved.get("xp", 0))
+        self.coins = int(saved.get("coins", 0))
+        self.potions = int(saved.get("potions", 2))
+        self.weapon = saved.get("weapon", "Wooden Sword")
+        self.attack_timer = 0
+        self.attack_cooldown = 0
+        self.invuln = 0
+        self.animation = 0
+        self.inventory = saved.get("inventory", ["Wooden Sword", "Health Potion"])
+        self.checkpoint = tuple(saved.get("checkpoint", [x, y]))
 
-    def start_dash(self):
-        if self.dash_cooldown == 0:
-            self.dash_timer = PLAYER_DASH_FRAMES
-            self.dash_cooldown = PLAYER_DASH_COOLDOWN
+    @property
+    def damage(self):
+        return {"Wooden Sword": 18, "Iron Sword": 28, "Crystal Blade": 42}.get(self.weapon, 18) + (self.level - 1) * 2
 
     def update(self, keys, platforms):
-        self.animation_timer += 1
-        jump_down = keys[pygame.K_SPACE] or keys[pygame.K_UP] or keys[pygame.K_w]
-        jump_pressed = jump_down and not self.jump_was_down
-        self.jump_was_down = jump_down
-
-        if self.dash_cooldown > 0:
-            self.dash_cooldown -= 1
-
-        dx = 0
-        if self.dash_timer > 0:
-            dx = self.facing * PLAYER_DASH_SPEED
-            self.dash_timer -= 1
-        else:
-            if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-                dx -= PLAYER_SPEED
-            if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-                dx += PLAYER_SPEED
-            if dx:
-                self.facing = 1 if dx > 0 else -1
-
-        if jump_pressed:
-            if self.on_ground:
-                self.velocity_y = PLAYER_JUMP
-                self.on_ground = False
-                self.jump_count = 1
-            elif self.jump_count < 2:
-                self.velocity_y = PLAYER_JUMP * 0.92
-                self.jump_count = 2
-
-        self.rect.x += dx
-        for platform in platforms:
-            if self.rect.colliderect(platform):
-                if dx > 0:
-                    self.rect.right = platform.left
-                elif dx < 0:
-                    self.rect.left = platform.right
-
-        if self.dash_timer == 0:
-            self.velocity_y += GRAVITY
-        else:
-            self.velocity_y *= 0.35
-
-        self.rect.y += int(self.velocity_y)
+        self.animation += 1
+        self.vx = 0
+        if keys[pygame.K_a] or keys[pygame.K_LEFT]:
+            self.vx = -PLAYER_SPEED; self.facing = -1
+        if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
+            self.vx = PLAYER_SPEED; self.facing = 1
+        if self.attack_timer: self.attack_timer -= 1
+        if self.attack_cooldown: self.attack_cooldown -= 1
+        if self.invuln: self.invuln -= 1
+        self.rect.x += round(self.vx)
+        for p in platforms:
+            if self.rect.colliderect(p):
+                if self.vx > 0: self.rect.right = p.left
+                elif self.vx < 0: self.rect.left = p.right
+        self.vy = min(self.vy + GRAVITY, 14)
+        self.rect.y += round(self.vy)
         self.on_ground = False
-        for platform in platforms:
-            if self.rect.colliderect(platform):
-                if self.velocity_y > 0:
-                    self.rect.bottom = platform.top
-                    self.velocity_y = 0
-                    self.on_ground = True
-                    self.jump_count = 0
-                elif self.velocity_y < 0:
-                    self.rect.top = platform.bottom
-                    self.velocity_y = 0
-
+        for p in platforms:
+            if self.rect.colliderect(p):
+                if self.vy > 0:
+                    self.rect.bottom = p.top; self.vy = 0; self.on_ground = True
+                elif self.vy < 0:
+                    self.rect.top = p.bottom; self.vy = 0
         self.rect.left = max(0, self.rect.left)
 
-        if self.invulnerable_timer > 0:
-            self.invulnerable_timer -= 1
+    def jump(self):
+        if self.on_ground:
+            self.vy = JUMP_POWER
+            self.on_ground = False
 
-    def take_damage(self):
-        if self.invulnerable_timer == 0:
-            self.health -= 1
-            self.invulnerable_timer = 90
-            self.velocity_y = -5
+    def attack(self):
+        if self.attack_cooldown == 0:
+            self.attack_timer = 9
+            self.attack_cooldown = 22
+            return True
+        return False
 
-    def draw(self, surface, camera_x):
-        if self.invulnerable_timer > 0 and (self.invulnerable_timer // 6) % 2 == 0:
-            return
+    def attack_rect(self):
+        x = self.rect.right if self.facing > 0 else self.rect.left - 34
+        return pygame.Rect(x, self.rect.y + 5, 34, 28)
 
-        x = self.rect.x - camera_x
-        y = self.rect.y
-        bob = 0
-        if self.on_ground and self.dash_timer == 0 and self.animation_timer % 24 < 12:
-            bob = 1
+    def hurt(self, amount):
+        if self.invuln == 0:
+            self.health -= amount; self.invuln = 55
+            self.vy = -5
+            return True
+        return False
 
-        # Soft shadow
-        pygame.draw.ellipse(surface, (65, 85, 90), (x - 2, y + 43, 38, 8))
-        # Body and head
-        pygame.draw.rect(surface, (238, 139, 65), (x + 4, y + 17 + bob, 26, 27), border_radius=8)
-        pygame.draw.circle(surface, (255, 207, 153), (x + 17, y + 13 + bob), 15)
-        # Eyes look in the direction of movement
-        eye_offset = 2 if self.facing > 0 else -2
-        pygame.draw.circle(surface, (45, 48, 65), (x + 12 + eye_offset, y + 12 + bob), 2)
-        pygame.draw.circle(surface, (45, 48, 65), (x + 22 + eye_offset, y + 12 + bob), 2)
-        pygame.draw.arc(surface, (120, 65, 55), (x + 12, y + 15 + bob, 11, 6), 0, 3.14, 2)
-        # Boots
-        pygame.draw.ellipse(surface, (70, 58, 88), (x, y + 40 + bob, 17, 8))
-        pygame.draw.ellipse(surface, (70, 58, 88), (x + 18, y + 40 + bob, 17, 8))
-        if self.dash_timer > 0:
-            pygame.draw.circle(surface, (120, 220, 255), (x + 17 - self.facing * 18, y + 25), 7)
+    def heal(self):
+        if self.potions and self.health < self.health_max:
+            self.potions -= 1
+            self.health = min(self.health_max, self.health + 45)
+            return True
+        return False
+
+    def gain_xp(self, amount):
+        self.xp += amount
+        needed = self.level * 100
+        leveled = False
+        while self.xp >= needed:
+            self.xp -= needed; self.level += 1
+            self.health_max += 12; self.health = self.health_max
+            leveled = True
+            needed = self.level * 100
+        return leveled
+
+    def draw(self, surface, camera):
+        if self.invuln and self.invuln // 5 % 2 == 0: return
+        x, y = self.rect.x - camera, self.rect.y
+        # Chunky 1x1-style pixel adventurer, drawn from crisp rectangles.
+        pygame.draw.rect(surface, (48, 39, 61), (x+5,y+31,7,7))
+        pygame.draw.rect(surface, (48, 39, 61), (x+16,y+31,7,7))
+        pygame.draw.rect(surface, (51, 91, 156), (x+3,y+14,20,19))
+        pygame.draw.rect(surface, (225, 166, 112), (x+5,y+3,17,14))
+        pygame.draw.rect(surface, (91, 56, 45), (x+4,y,19,6))
+        eye = x + (16 if self.facing > 0 else 8)
+        pygame.draw.rect(surface, (35, 35, 48), (eye,y+9,3,3))
+        if self.attack_timer:
+            blade = self.attack_rect().move(-camera,0)
+            pygame.draw.rect(surface, (220, 235, 255), blade)
+            pygame.draw.rect(surface, (115, 170, 220), (blade.x,blade.y+5,blade.width,4))
