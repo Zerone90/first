@@ -1,49 +1,25 @@
+"""Pixel-art HUD, menus, inventory and dialogue panels."""
 import pygame
-
-DARK = (35, 43, 65)
-CREAM = (255, 245, 215)
-
-
-def draw_text(surface, text, size, color, center):
-    font = pygame.font.Font(None, size)
-    image = font.render(text, True, color)
-    surface.blit(image, image.get_rect(center=center))
-
-
-def draw_hud(surface, player, world_width, checkpoint_active, dash_ready):
-    # HUD panel
-    panel = pygame.Surface((250, 92), pygame.SRCALPHA)
-    panel.fill((255, 255, 255, 185))
-    surface.blit(panel, (14, 14))
-
-    font = pygame.font.Font(None, 29)
-    small = pygame.font.Font(None, 22)
-    surface.blit(font.render(f"COINS  {player.coins}", True, DARK), (28, 22))
-    hearts = "♥ " * player.health if player.health else "0"
-    surface.blit(font.render(f"HEALTH  {hearts}", True, (190, 55, 75)), (28, 49))
-
-    # Dash cooldown indicator
-    dash_text = "DASH READY" if dash_ready else "DASH RECHARGING"
-    dash_color = (30, 135, 105) if dash_ready else (115, 115, 125)
-    surface.blit(small.render(dash_text, True, dash_color), (28, 76))
-
-    # Level progress
-    bar_x, bar_y, bar_w = 300, 24, 360
-    pygame.draw.rect(surface, (255, 255, 255), (bar_x, bar_y, bar_w, 12), border_radius=6)
-    progress = max(0, min(1, player.rect.centerx / world_width))
-    pygame.draw.rect(surface, (255, 190, 70), (bar_x, bar_y, int(bar_w * progress), 12), border_radius=6)
-    pygame.draw.rect(surface, DARK, (bar_x, bar_y, bar_w, 12), 2, border_radius=6)
-    surface.blit(small.render("THE LOST VALLEY", True, DARK), (bar_x + 115, 42))
-
-    if checkpoint_active:
-        surface.blit(small.render("CHECKPOINT ACTIVE", True, (30, 120, 80)), (720, 22))
-
-
-def draw_overlay(surface, title, subtitle, hint=None):
-    shade = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-    shade.fill((20, 30, 50, 175))
-    surface.blit(shade, (0, 0))
-    draw_text(surface, title, 72, CREAM, (480, 205))
-    draw_text(surface, subtitle, 30, (255, 220, 145), (480, 270))
-    if hint:
-        draw_text(surface, hint, 23, (235, 240, 250), (480, 330))
+SCREEN_CENTER=480
+def text(screen,msg,size,x,y,color=(250,245,225)):
+    font=pygame.font.Font(None,size); screen.blit(font.render(msg,True,color),(x,y))
+def panel(screen,rect):
+    pygame.draw.rect(screen,(29,27,43),rect); pygame.draw.rect(screen,(222,190,125),rect,3)
+def draw_hud(screen,p,biome,quest):
+    panel(screen,pygame.Rect(12,12,275,82))
+    text(screen,f"LV {p.level}  {p.weapon}",24,24,20)
+    text(screen,f"HP {p.health}/{p.health_max}",21,24,46,(255,135,135))
+    text(screen,f"XP {p.xp}/{p.level*100}   GOLD {p.coins}",20,24,68,(255,220,110))
+    text(screen,biome,25,SCREEN_CENTER-100,18)
+    text(screen,quest,18,SCREEN_CENTER-150,48,(255,245,190))
+def overlay(screen,title,lines):
+    shade=pygame.Surface(screen.get_size(),pygame.SRCALPHA); shade.fill((12,12,25,190)); screen.blit(shade,(0,0))
+    panel(screen,pygame.Rect(210,115,540,310))
+    font=pygame.font.Font(None,54); img=font.render(title,True,(255,220,140)); screen.blit(img,img.get_rect(center=(480,165)))
+    for i,line in enumerate(lines): text(screen,line,25,255,225+i*38)
+def inventory(screen,p):
+    panel(screen,pygame.Rect(240,100,480,340)); text(screen,"BACKPACK",38,275,125)
+    text(screen,f"Weapon: {p.weapon}",27,275,185); text(screen,f"Gold: {p.coins}     Potions: {p.potions}",25,275,225)
+    text(screen,"Items:",25,275,270)
+    for i,item in enumerate(p.inventory[:5]): text(screen,"- "+item,22,300,305+i*24)
+    text(screen,"I: close   H: drink potion",20,275,405,(255,220,130))
