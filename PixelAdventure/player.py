@@ -96,16 +96,36 @@ class Player:
 
     def draw(self, surface, camera):
         if self.invuln and self.invuln // 5 % 2 == 0: return
-        x, y = self.rect.x - camera, self.rect.y
-        # Chunky 1x1-style pixel adventurer, drawn from crisp rectangles.
-        pygame.draw.rect(surface, (48, 39, 61), (x+5,y+31,7,7))
-        pygame.draw.rect(surface, (48, 39, 61), (x+16,y+31,7,7))
-        pygame.draw.rect(surface, (51, 91, 156), (x+3,y+14,20,19))
-        pygame.draw.rect(surface, (225, 166, 112), (x+5,y+3,17,14))
-        pygame.draw.rect(surface, (91, 56, 45), (x+4,y,19,6))
-        eye = x + (16 if self.facing > 0 else 8)
-        pygame.draw.rect(surface, (35, 35, 48), (eye,y+9,3,3))
+        x=int(self.rect.x-camera); bob=0 if not self.on_ground else (1 if abs(self.vx)>0 and self.animation%12<6 else 0)
+        y=self.rect.y-9-bob
+        pygame.draw.ellipse(surface,(29,35,42),(x-5,self.rect.bottom-3,36,7))
+        step=2 if self.on_ground and abs(self.vx)>0 and self.animation%12<6 else 0
+        pygame.draw.rect(surface,(38,34,48),(x+3,y+32,9,8))
+        pygame.draw.rect(surface,(38,34,48),(x+15,y+32-step,9,8))
+        pygame.draw.rect(surface,(90,54,43),(x+2,y+37,11,4))
+        pygame.draw.rect(surface,(90,54,43),(x+14,y+37-step,11,4))
+        pygame.draw.polygon(surface,(34,55,91),[(x+2,y+14),(x+23,y+13),(x+27,y+34),(x+1,y+34)])
+        pygame.draw.rect(surface,(52,103,159),(x+5,y+14,16,18))
+        pygame.draw.rect(surface,(83,145,190),(x+7,y+16,4,13))
+        pygame.draw.rect(surface,(34,69,115),(x+17,y+17,4,14))
+        pygame.draw.rect(surface,(224,177,119),(x+4,y+22,4,8))
+        pygame.draw.rect(surface,(112,70,43),(x+4,y+28,19,4))
+        pygame.draw.rect(surface,(245,196,91),(x+12,y+28,4,4))
+        pygame.draw.rect(surface,(181,190,194),(x+17,y+13,7,7))
+        pygame.draw.rect(surface,(225,171,121),(x+5,y+2,17,15))
+        pygame.draw.rect(surface,(245,199,151),(x+7,y+5,12,9))
+        pygame.draw.rect(surface,(66,42,38),(x+3,y,21,7))
+        pygame.draw.rect(surface,(83,49,39),(x+4,y+4,5,7))
+        pygame.draw.rect(surface,(83,49,39),(x+15,y+5,7,4))
+        eye_x=x+(17 if self.facing>0 else 8)
+        pygame.draw.rect(surface,(36,43,57),(eye_x,y+9,3,3))
+        pygame.draw.rect(surface,(255,225,194),(eye_x,y+9,1,1))
         if self.attack_timer:
-            blade = self.attack_rect().move(-camera,0)
-            pygame.draw.rect(surface, (220, 235, 255), blade)
-            pygame.draw.rect(surface, (115, 170, 220), (blade.x,blade.y+5,blade.width,4))
+            sx=x+(22 if self.facing>0 else -10); sy=y+18
+            blade=[(sx,sy),(sx+self.facing*25,sy-13),(sx+self.facing*29,sy-10),(sx+self.facing*4,sy+1)]
+            pygame.draw.polygon(surface,(220,239,250),blade)
+            pygame.draw.line(surface,(255,255,255),(sx+self.facing*5,sy-1),(sx+self.facing*23,sy-11),2)
+            pygame.draw.line(surface,(179,117,59),(sx,sy+1),(sx-self.facing*5,sy+7),3)
+        else:
+            pygame.draw.line(surface,(188,207,220),(x+23,y+22),(x+29,y+34),3)
+            pygame.draw.line(surface,(156,102,57),(x+22,y+22),(x+26,y+20),3)
