@@ -14,6 +14,12 @@ window.borderless = False
 window.exit_button.visible = False
 window.fps_counter.enabled = True
 window.color = color.rgb(115, 175, 220)
+# Explicit scene lighting and camera setup prevent a blank/washed-out first frame.
+AmbientLight(color=color.rgba(170, 170, 170, 255))
+scene.set_background_color(color.rgb(115, 175, 220))
+camera.position = (3, 6, -16)
+camera.look_at(Vec3(3, 1, 0))
+camera.fov = 70
 
 SAVE_FILE = Path(__file__).with_name("savegame_3d.json")
 WORLD_END = 112
