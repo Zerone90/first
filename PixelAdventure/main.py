@@ -1,133 +1,93 @@
+"""Pixel Adventure 2.0 - Realms of Aether."""
 import pygame
-
-from settings import SCREEN_WIDTH, SCREEN_HEIGHT, FPS, TITLE, WORLD_WIDTH, GROUND_Y
+from settings import SCREEN_WIDTH,SCREEN_HEIGHT,FPS,TITLE,WORLD_WIDTH,GROUND_Y
 from player import Player
-from enemy import Slime
-from level import Level
-from ui import draw_hud, draw_overlay
+from enemy import Enemy
+from world import World,BIOMES
+from save_system import save_game,load_game
+from ui import draw_hud,overlay,inventory,text
 
-
-def new_game():
-    level = Level()
-    player = Player(70, 380)
-    enemies = [
-        Slime(600, 455, 540, 730),
-        Slime(1160, 455, 1050, 1300),
-        Slime(1730, 455, 1640, 1840, color=(120, 145, 230), speed=2.5),
-        Slime(2040, 455, 1950, 2150),
-        Slime(2540, 455, 2450, 2650, color=(230, 135, 90), speed=3),
-        Slime(2870, 455, 2800, 3000),
-    ]
-    return level, player, enemies
-
+def start(saved=None):
+    world=World(); player=Player(70,GROUND_Y-38,saved); enemies=[]
+    for x in (380,900,1160,1510,1840,2140,2420,2780,3100,3420,3710,4100,4430,4760,5000):
+        kind="brute" if x in (2420,3710,4760) else "slime"
+        enemies.append(Enemy(x,GROUND_Y-(42 if kind=="brute" else 26),x-85,x+110,kind))
+    return world,player,enemies,(saved or {}).get("quest",0)
 
 def main():
-    pygame.init()
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    pygame.display.set_caption(TITLE)
-    clock = pygame.time.Clock()
-
-    level, player, enemies = new_game()
-    state = "menu"
-    camera_x = 0
-    running = True
-
+    pygame.init(); screen=pygame.display.set_mode((SCREEN_WIDTH,SCREEN_HEIGHT)); pygame.display.set_caption(TITLE); clock=pygame.time.Clock()
+    saved=load_game(); world,player,enemies,quest=start(saved); state="menu"; camera=0; message=""; message_timer=0; running=True
     while running:
         clock.tick(FPS)
-
         for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if state == "playing":
-                        state = "paused"
-                    elif state == "paused":
-                        state = "playing"
-
-                if event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and state == "playing":
-                    player.start_dash()
-
-                if event.key == pygame.K_RETURN:
-                    if state in ("menu", "won", "lost"):
-                        level, player, enemies = new_game()
-                        camera_x = 0
-                        state = "playing"
-                    elif state == "paused":
-                        state = "playing"
-
-        keys = pygame.key.get_pressed()
-
-        if state == "playing":
-            player.update(keys, level.platforms)
-
-            # Checkpoint activation
-            if not level.active_checkpoint and player.rect.colliderect(level.checkpoints[0]):
-                level.active_checkpoint = 1
-                player.checkpoint_x = level.checkpoints[0].x + 30
-
-            for enemy in enemies[:]:
-                enemy.update()
-                if player.rect.colliderect(enemy.rect):
-                    if player.velocity_y > 0 and player.rect.bottom - enemy.rect.top < 19:
-                        enemies.remove(enemy)
-                        player.velocity_y = -9
-                    else:
-                        player.take_damage()
-
-            for coin in level.coins[:]:
-                if player.rect.colliderect(coin):
-                    level.coins.remove(coin)
-                    player.coins += 1
-
-            if player.rect.top > SCREEN_HEIGHT:
-                if level.active_checkpoint:
-                    player.rect.topleft = (player.checkpoint_x, 380)
-                    player.velocity_y = 0
-                    player.health = max(1, player.health)
-                else:
-                    player.health = 0
-
-            if player.health <= 0:
-                state = "lost"
-            elif player.rect.centerx >= level.finish_x:
-                state = "won"
-
-            camera_x = max(
-                0,
-                min(player.rect.centerx - SCREEN_WIDTH // 2, WORLD_WIDTH - SCREEN_WIDTH)
-            )
-
-        level.draw(screen, camera_x)
-
-        if state != "menu":
+            if event.type==pygame.QUIT: running=False
+            if event.type==pygame.KEYDOWN:
+                if event.key==pygame.K_ESCAPE:
+                    if state=="playing": state="paused"
+                    elif state=="paused": state="playing"
+                    elif state=="inventory": state="playing"
+                    elif state=="dead": state="menu"
+                if state=="menu" and event.key in (pygame.K_RETURN,pygame.K_n):
+                    world,player,enemies,quest=start(); state="playing"
+                elif state=="menu" and event.key==pygame.K_l and saved:
+                    world,player,enemies,quest=start(saved); state="playing"
+                elif state=="playing":
+                    if event.key in (pygame.K_SPACE,pygame.K_w,pygame.K_UP): player.jump()
+                    elif event.key==pygame.K_j: player.attack()
+                    elif event.key==pygame.K_h:
+                        if player.heal(): message="Potion used!"; message_timer=90
+                    elif event.key==pygame.K_i: state="inventory"
+                    elif event.key==pygame.K_F5:
+                        save_game(player,quest); message="Game saved!"; message_timer=90
+                    elif event.key==pygame.K_e:
+                        if player.rect.inflate(70,30).colliderect(world.npc):
+                            if quest==0: quest=1; message="Quest accepted: defeat 5 monsters!"; message_timer=180
+                            elif quest==2 and player.coins>=30:
+                                player.coins-=30; player.weapon="Iron Sword"
+                                if "Iron Sword" not in player.inventory: player.inventory.append("Iron Sword")
+                                quest=3; message="Iron Sword equipped!"; message_timer=180
+                            else: message="Merchant: finish the hunt, then bring 30 gold."; message_timer=120
+                        else:
+                            for i,cp in enumerate(world.checkpoints):
+                                if player.rect.inflate(45,30).colliderect(cp):
+                                    world.active_checkpoint=i; player.checkpoint=(cp.x+20,GROUND_Y-38)
+                                    message="Checkpoint reached! Press F5 to save."; message_timer=100
+                        save_game(player,quest)
+                elif state=="inventory" and event.key==pygame.K_i: state="playing"
+                elif state=="paused" and event.key in (pygame.K_RETURN,pygame.K_ESCAPE): state="playing"
+        if state=="playing":
+            keys=pygame.key.get_pressed(); player.update(keys,world.platforms)
+            if player.attack_timer:
+                hitbox=player.attack_rect()
+                for enemy in enemies[:]:
+                    if hitbox.colliderect(enemy.rect) and enemy.hit(player.damage):
+                        enemies.remove(enemy); player.coins+=enemy.coins; player.gain_xp(enemy.xp)
+                        if quest==1:
+                            quest+=1
+                            if quest>=6: quest=2; message="Quest complete! Return to the merchant."; message_timer=180
             for enemy in enemies:
-                enemy.draw(screen, camera_x)
-            player.draw(screen, camera_x)
-            draw_hud(
-                screen, player, WORLD_WIDTH,
-                bool(level.active_checkpoint), player.dash_cooldown == 0
-            )
-
-        if state == "menu":
-            draw_overlay(
-                screen, "PIXEL ADVENTURE", "THE LOST VALLEY",
-                "ENTER: Start    A/D or Arrows: Move    SPACE: Jump twice"
-            )
-        elif state == "paused":
-            draw_overlay(screen, "PAUSED", "Press ESC or ENTER to continue", "SHIFT: Dash")
-        elif state == "won":
-            draw_overlay(
-                screen, "YOU WIN!", f"You collected {player.coins} coins!",
-                "Press ENTER to play again"
-            )
-        elif state == "lost":
-            draw_overlay(screen, "GAME OVER", "Your adventure has ended", "Press ENTER to try again")
-
+                enemy.update()
+                if player.rect.colliderect(enemy.rect): player.hurt(enemy.damage)
+            for coin in world.coins[:]:
+                if player.rect.colliderect(coin): world.coins.remove(coin); player.coins+=1
+            if player.rect.top>SCREEN_HEIGHT+80:
+                player.rect.topleft=player.checkpoint; player.vy=0; player.hurt(10)
+            if player.health<=0: state="dead"
+            if player.rect.colliderect(world.portal): state="won"
+            camera=max(0,min(player.rect.centerx-SCREEN_WIDTH//2,WORLD_WIDTH-SCREEN_WIDTH))
+            if message_timer: message_timer-=1
+        biome=next((b[2] for b in BIOMES if b[0]<=player.rect.centerx<b[1]),"DARK CASTLE")
+        world.draw(screen,camera)
+        for enemy in enemies: enemy.draw(screen,camera)
+        player.draw(screen,camera)
+        quest_label="QUEST: speak to merchant" if quest==0 else "QUEST: defeat 5 monsters" if quest==1 else "QUEST: return to merchant" if quest==2 else "QUEST: reach the castle portal"
+        draw_hud(screen,player,biome,quest_label)
+        if message_timer: text(screen,message,23,300,112,(255,240,160))
+        if state=="menu": overlay(screen,"PIXEL ADVENTURE 2.0",["REALMS OF AETHER","ENTER: New adventure","L: Load saved game","A/D: Move   SPACE: Jump   J: Sword attack","E: Talk / interact   I: Inventory   H: Potion"])
+        elif state=="paused": overlay(screen,"PAUSED",["ENTER / ESC: Resume","F5: Save your progress","I: Inventory   H: Use potion"])
+        elif state=="inventory": inventory(screen,player)
+        elif state=="dead": overlay(screen,"YOU HAVE FALLEN",["Your progress is saved when you press F5.","Press ESC to return to the title screen."])
+        elif state=="won": overlay(screen,"REALM CONQUERED!",["You reached the castle portal!","F5 saves your character."])
         pygame.display.flip()
-
     pygame.quit()
-
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
