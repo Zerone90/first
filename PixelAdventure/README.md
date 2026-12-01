@@ -1,6 +1,6 @@
 # Pixel Adventure 2.0 — Realms of Aether
 
-A pixel-art RPG platformer built with Python and Pygame. All visuals are drawn from crisp rectangles and polygons; no external art files are needed.
+A pixel-art RPG platformer built with Python and Pygame. The visual pass adds a dedicated procedural pixel-art renderer, biome palettes, layered parallax scenery, textured terrain, decorative props, detailed character and monster drawings, animated collectibles, a glowing portal, and a redesigned RPG interface. No external art files are required yet.
 
 ## Features
 - Four connected regions: Emerald Forest, Crystal Caves, Frost Peaks and Dark Castle.
@@ -10,7 +10,7 @@ A pixel-art RPG platformer built with Python and Pygame. All visuals are drawn f
 - Backpack, health potions and weapon equipment.
 - Merchant quest: defeat five monsters, then bring 30 gold to buy an Iron Sword.
 - JSON save/load for character stats, equipment, inventory and quest progress.
-- Pixel-style scenery, characters, enemies, coins, HUD and castle portal.
+- Graphics-focused pass: four distinct biome palettes, gradient skies, parallax mountain silhouettes, clouds, stars, forest/cave/snow/castle scenery, textured platform surfaces, decorative props, shaded hero and monster sprites, animated coins and portal, and a redesigned HUD/menu/inventory.
 
 ## Run
 ```bash
