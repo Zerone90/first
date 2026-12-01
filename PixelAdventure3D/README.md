@@ -4,7 +4,7 @@ A new 3D version of Pixel Adventure built with Python and the Ursina Engine. Thi
 
 ## Install and run
 
-Use Python 3.10–3.12 for the smoothest Ursina compatibility.
+Requires Python 3.12 or newer. Your existing Python 3.13 installation meets this requirement.
 
 ```bash
 python -m pip install -r requirements.txt
